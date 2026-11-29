@@ -11,7 +11,9 @@ class MKV_Product_Admin {
                 'add_new_item' => 'Thêm sản phẩm',
                 'edit_item' => 'Sửa sản phẩm',
             ],
-            'public' => false,
+            'public' => true,
+            'has_archive' => 'san-pham',
+            'rewrite' => ['slug' => 'san-pham', 'with_front' => false],
             'show_ui' => true,
             'show_in_menu' => false,
             'supports' => ['title', 'editor', 'thumbnail', 'custom-fields'],
@@ -22,6 +24,8 @@ class MKV_Product_Admin {
 
         register_taxonomy('mkv_category', 'mkv_product', [
             'label' => 'Danh mục sản phẩm',
+            'public' => true,
+            'rewrite' => ['slug' => 'danh-muc', 'with_front' => false],
             'hierarchical' => true,
             'show_ui' => true,
             'show_in_rest' => true,

@@ -227,7 +227,7 @@ function mkv_page_customers() {
         $where[] = "EXISTS (
             SELECT 1 FROM $orders o
             WHERE o.customer_id=$t.id
-            AND o.status IN ('paid','shipping','completed')
+            AND o.status IN ('paid','shipping','completed') AND o.paid_at IS NOT NULL
         )";
     }
 
@@ -235,7 +235,7 @@ function mkv_page_customers() {
         $where[] = "NOT EXISTS (
             SELECT 1 FROM $orders o
             WHERE o.customer_id=$t.id
-            AND o.status IN ('paid','shipping','completed')
+            AND o.status IN ('paid','shipping','completed') AND o.paid_at IS NOT NULL
         )";
     }
 

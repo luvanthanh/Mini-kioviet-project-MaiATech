@@ -1,0 +1,1 @@
+<div class="empty-state"><?php echo vt_icon('search'); ?><h2>Chưa tìm thấy sản phẩm</h2><p>Thử từ khóa khác hoặc khám phá toàn bộ sản phẩm của cửa hàng.</p><a class="button" href="<?php echo esc_url(vt_url()); ?>">Xem tất cả sản phẩm</a></div>

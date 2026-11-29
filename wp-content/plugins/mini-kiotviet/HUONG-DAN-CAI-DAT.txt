@@ -3,7 +3,7 @@ MINI KIOTVIET - HƯỚNG DẪN TEST 3
 CHẠY DỰ ÁN
 1. Bật Apache/MySQL trong XAMPP; PHP 8.0 trở lên.
 2. Đặt mini-kiotviet trong wp-content/plugins và kích hoạt plugin.
-3. Với bản đang chạy, chỉ cần Ctrl+F5; không cần đổi schema database.
+3. Với bản đang chạy, Ctrl+F5. Plugin tự bổ sung bảng mkv_web_orders khi cài giao diện mua hàng.
 4. Tài khoản có quyền Mini KiotViet sẽ vào Dashboard riêng khi đăng nhập.
 5. Biểu đồ cần Internet để tải Chart.js từ jsDelivr.
 
@@ -63,3 +63,14 @@ TRƯỚC KHI NỘP
 - Đăng nhập từng role và thử URL module không được cấp.
 - Kiểm tra thao tác upload/chọn logo và ảnh sản phẩm bằng trình duyệt.
 - Mini KiotViet không phụ thuộc WooCommerce.
+
+GIAO DIỆN KHÁCH HÀNG (bản 0.3.0)
+Theme: wp-content/themes/vanthanh-minikiotviet
+Đọc README.txt trong theme để xem cấu trúc, cách cài và deploy.
+Có trang chủ, danh sách/chi tiết, giỏ hàng, checkout COD và xác nhận đơn.
+Đơn từ website có thông tin giao hàng và nhãn Website · COD trong admin.
+COD: Pending -> Shipping trừ kho -> Completed ghi nhận doanh thu.
+Đơn Pending chưa giữ tồn; hệ thống kiểm tra lại tồn trước khi giao.
+Hủy Shipping hoàn kho; gửi trùng checkout không tạo thêm đơn.
+Kiểm thử bổ sung: php mini-kiotviet/tests/storefront-integration.php
+Kiểm thử trình duyệt: node mini-kiotviet/tests/browser-storefront.cjs

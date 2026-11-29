@@ -55,7 +55,10 @@ function mkv_page_orders() {
     echo '<section class="mkv-panel"><h2>Danh sách đơn hàng</h2><div class="mkv-table-wrap"><table class="widefat striped"><thead><tr><th>Đơn / Khách</th><th>Sản phẩm</th><th>Trạng thái</th><th>Tổng tiền</th><th>Ngày tạo</th><th>Cập nhật</th></tr></thead><tbody>';
     if (!$rows) echo '<tr><td colspan="6">Chưa có đơn hàng.</td></tr>';
     foreach ($rows as $row) {
-        echo '<tr><td>#' . esc_html($row->id) . '<br>' . esc_html($row->customer ?: 'Khách lẻ') . '</td><td>';
+        $web = MKV_Storefront::web_order($row->id);
+        echo '<tr><td>#' . esc_html($row->id) . '<br>' . esc_html($row->customer ?: 'Khách lẻ');
+        if ($web) echo '<br><strong>Website · COD</strong><br>' . esc_html($web->phone) . '<br>' . nl2br(esc_html($web->address)) . ($web->note ? '<br>Ghi chú: ' . esc_html($web->note) : '');
+        echo '</td><td>';
         $lines = $wpdb->get_results($wpdb->prepare("SELECT i.*,p.post_title FROM $items i LEFT JOIN {$wpdb->posts} p ON p.ID=i.product_id WHERE i.order_id=%d", $row->id));
         $subtotal = 0;
         foreach ($lines as $line) {
@@ -65,15 +68,15 @@ function mkv_page_orders() {
         echo '</td><td>' . esc_html($labels[$row->status] ?? $row->status) . '</td><td>' . esc_html(mkv_money($row->total));
         if ($row->total > $subtotal) echo '<br><small>VAT: ' . esc_html(mkv_money($row->total - $subtotal)) . '</small>';
         echo '</td><td>' . esc_html($row->created_at) . '</td><td>';
-        $next = MKV_Order_Service::transitions()[$row->status] ?? [];
+        $next = MKV_Order_Service::transitions($web && $web->payment_method === 'cod')[$row->status] ?? [];
         if ($next) {
             mkv_form_start('orders', 'status');
             echo '<input type="hidden" name="id" value="' . esc_attr($row->id) . '"><label>Trạng thái <select name="status">';
             foreach ($next as $status) echo '<option value="' . esc_attr($status) . '">' . esc_html($labels[$status]) . '</option>';
             echo '</select></label>';
             if ($row->status === 'pending') {
-                echo '<label>Kho xuất khi thanh toán <select name="warehouse"><option value="">Chọn kho</option>';
-                foreach ($warehouses as $warehouse) echo '<option value="' . esc_attr($warehouse->id) . '">' . esc_html($warehouse->name) . '</option>';
+                echo '<label>Kho xuất hàng <select name="warehouse"><option value="">Chọn kho</option>';
+                foreach ($warehouses as $warehouse) echo '<option value="' . esc_attr($warehouse->id) . '" ' . selected($web ? $web->warehouse_id : 0, $warehouse->id, false) . '>' . esc_html($warehouse->name) . '</option>';
                 echo '</select></label>';
             }
             echo '<button class="button button-primary">Lưu</button></form>';
@@ -98,9 +101,9 @@ function mkv_page_reports() {
     if ($period === 'year') $start = $selected->setDate((int) $selected->format('Y'), 1, 1);
     $end = $start->modify(['day' => '+1 day', 'week' => '+1 week', 'month' => '+1 month', 'year' => '+1 year'][$period]);
     $from = $start->format('Y-m-d H:i:s'); $to = $end->format('Y-m-d H:i:s');
-    $stats = $wpdb->get_row($wpdb->prepare("SELECT COUNT(*) AS orders,COALESCE(SUM(total),0) AS revenue FROM $orders WHERE status IN ('paid','shipping','completed') AND paid_at >= %s AND paid_at < %s", $from, $to));
+    $stats = $wpdb->get_row($wpdb->prepare("SELECT COUNT(*) AS orders,COALESCE(SUM(total),0) AS revenue FROM $orders WHERE status IN ('paid','shipping','completed') AND paid_at IS NOT NULL AND paid_at >= %s AND paid_at < %s", $from, $to));
     $customers = (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . MKV_Database::table('mkv_customers') . ' WHERE created_at >= %s AND created_at < %s', $from, $to));
-    $daily = $wpdb->get_results($wpdb->prepare("SELECT DATE(paid_at) AS day,SUM(total) AS revenue FROM $orders WHERE status IN ('paid','shipping','completed') AND paid_at >= %s AND paid_at < %s GROUP BY DATE(paid_at)", $from, $to), OBJECT_K);
+    $daily = $wpdb->get_results($wpdb->prepare("SELECT DATE(paid_at) AS day,SUM(total) AS revenue FROM $orders WHERE status IN ('paid','shipping','completed') AND paid_at IS NOT NULL AND paid_at >= %s AND paid_at < %s GROUP BY DATE(paid_at)", $from, $to), OBJECT_K);
     $points = [];
     for ($cursor = $start; $cursor < $end; $cursor = $cursor->modify('+1 day')) {
         $day = $cursor->format('Y-m-d');
@@ -110,7 +113,7 @@ function mkv_page_reports() {
     foreach (['day' => 'Ngày', 'week' => 'Tuần', 'month' => 'Tháng', 'year' => 'Năm'] as $key => $label) echo '<option value="' . esc_attr($key) . '" ' . selected($period, $key, false) . '>' . esc_html($label) . '</option>';
     echo '</select></label><label>Ngày trong kỳ <input type="date" name="date" required value="' . esc_attr($date) . '"></label><button class="button button-primary">Xem báo cáo</button></form><p>' . esc_html($start->format('d/m/Y') . ' – ' . $end->modify('-1 day')->format('d/m/Y')) . '</p><div class="mkv-summary"><p>Doanh thu<br><strong>' . esc_html(mkv_money($stats->revenue ?? 0)) . '</strong></p><p>Đơn đã thanh toán<br><strong>' . esc_html($stats->orders ?? 0) . '</strong></p><p>Khách hàng mới<br><strong>' . esc_html($customers) . '</strong></p></div></section><section class="mkv-panel"><h2>Doanh thu theo ngày</h2><div class="mkv-chart"><canvas id="mkv-report-chart"></canvas></div><p id="mkv-report-error" role="alert"></p></section>';
     wp_add_inline_script('mkv-reports', 'window.mkvReport=' . wp_json_encode(['points' => $points, 'currency' => get_option('mkv_store_currency', 'VND') ?: 'VND']) . ';', 'before');
-    $top = $wpdb->get_results($wpdb->prepare('SELECT p.post_title,SUM(i.quantity) AS qty FROM ' . MKV_Database::table('mkv_order_items') . " i JOIN $orders o ON o.id=i.order_id LEFT JOIN {$wpdb->posts} p ON p.ID=i.product_id WHERE o.status IN ('paid','shipping','completed') AND o.paid_at >= %s AND o.paid_at < %s GROUP BY i.product_id,p.post_title ORDER BY qty DESC LIMIT 10", $from, $to));
+    $top = $wpdb->get_results($wpdb->prepare('SELECT p.post_title,SUM(i.quantity) AS qty FROM ' . MKV_Database::table('mkv_order_items') . " i JOIN $orders o ON o.id=i.order_id LEFT JOIN {$wpdb->posts} p ON p.ID=i.product_id WHERE o.status IN ('paid','shipping','completed') AND o.paid_at IS NOT NULL AND o.paid_at >= %s AND o.paid_at < %s GROUP BY i.product_id,p.post_title ORDER BY qty DESC LIMIT 10", $from, $to));
     echo '<section class="mkv-panel"><h2>Sản phẩm bán chạy</h2><table class="widefat striped"><thead><tr><th>Sản phẩm</th><th>Số lượng bán</th></tr></thead><tbody>';
     if (!$top) echo '<tr><td colspan="2">Chưa có dữ liệu.</td></tr>';
     foreach ($top as $row) echo '<tr><td>' . esc_html($row->post_title ?: 'Sản phẩm đã xóa') . '</td><td>' . esc_html($row->qty) . '</td></tr>';

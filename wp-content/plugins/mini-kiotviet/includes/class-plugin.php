@@ -44,6 +44,7 @@ class MKV_Plugin {
         require_once MKV_PATH . 'modules/products/class-product-admin.php';
         require_once MKV_PATH . 'modules/products/class-product-service.php';
         require_once MKV_PATH . 'includes/class-order-service.php';
+        require_once MKV_PATH . 'includes/class-storefront.php';
 
         // Chức năng cũ vẫn được giữ nguyên
         require_once MKV_PATH . 'includes/products.php';
@@ -54,6 +55,7 @@ class MKV_Plugin {
         MKV_Product_Admin::register();
         MKV_Dashboard_Admin::register();
         MKV_Dashboard_Api::register();
+        MKV_Storefront::register();
     }
 
     public static function render($template, array $vars = []) {

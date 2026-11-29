@@ -2,8 +2,8 @@
 if (!defined('ABSPATH')) exit;
 
 class MKV_Order_Service {
-    public static function transitions() {
-        return ['draft' => ['pending', 'cancelled'], 'pending' => ['paid', 'cancelled'],
+    public static function transitions($cod = false) {
+        return ['draft' => ['pending', 'cancelled'], 'pending' => $cod ? ['shipping', 'paid', 'cancelled'] : ['paid', 'cancelled'],
             'paid' => ['shipping', 'completed', 'cancelled'], 'shipping' => ['completed', 'cancelled'],
             'completed' => [], 'cancelled' => []];
     }
@@ -68,11 +68,14 @@ class MKV_Order_Service {
         if ($wpdb->query('START TRANSACTION') === false) return new WP_Error('database', 'Không thể bắt đầu giao dịch.');
         // Lock the order before checking its state: retries cannot sell or return twice.
         $order = $wpdb->get_row($wpdb->prepare("SELECT * FROM $orders WHERE id=%d FOR UPDATE", $id));
+        $web = class_exists('MKV_Storefront') ? MKV_Storefront::web_order($id) : null;
+        $cod = $web && $web->payment_method === 'cod';
         $error = null;
         if (!$order) $error = 'Không tìm thấy đơn hàng.';
         elseif ($new === $order->status) { $wpdb->query('ROLLBACK'); return true; }
-        elseif (!in_array($new, self::transitions()[$order->status] ?? [], true)) $error = 'Chuyển trạng thái không hợp lệ.';
-        if (!$error && $new === 'paid') {
+        elseif (!in_array($new, self::transitions($cod)[$order->status] ?? [], true)) $error = 'Chuyển trạng thái không hợp lệ.';
+        if (!$error && ($new === 'paid' || $cod && $order->status === 'pending' && $new === 'shipping')) {
+            if (!$warehouse && $web) $warehouse = (int) $web->warehouse_id;
             if (!self::warehouse_exists($warehouse)) $error = 'Chọn kho thanh toán hợp lệ.';
             $lines = $wpdb->get_results($wpdb->prepare('SELECT * FROM ' . MKV_Database::table('mkv_order_items') . ' WHERE order_id=%d ORDER BY product_id', $id));
             if (!$lines) $error = 'Đơn hàng chưa có sản phẩm.';
@@ -91,7 +94,7 @@ class MKV_Order_Service {
         }
         if (!$error) {
             $data = ['status' => $new];
-            if ($new === 'paid') $data['paid_at'] = current_time('mysql');
+            if ($new === 'paid' || $cod && $new === 'completed' && !$order->paid_at) $data['paid_at'] = current_time('mysql');
             if ($wpdb->update($orders, $data, ['id' => $id, 'status' => $order->status]) !== 1) $error = 'Không thể cập nhật trạng thái đơn.';
         }
         if ($error || $wpdb->query('COMMIT') === false) {

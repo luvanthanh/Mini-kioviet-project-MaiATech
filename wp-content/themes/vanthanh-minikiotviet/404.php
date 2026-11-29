@@ -1,0 +1,1 @@
+<?php get_header(); ?><main id="main" class="container content-page"><div class="empty-state"><span class="eyebrow">404 · KHÔNG TÌM THẤY</span><h1>Trang này chưa có ở đây.</h1><p>Bạn có thể quay lại cửa hàng để tiếp tục khám phá.</p><a class="button" href="<?php echo esc_url(vt_url()); ?>">Về cửa hàng</a></div></main><?php get_footer(); ?>
