@@ -1,4 +1,3 @@
-
 <?php
 if (!defined('ABSPATH')) exit;
 
@@ -15,7 +14,7 @@ class MKV_Product_Admin {
             'public' => false,
             'show_ui' => true,
             'show_in_menu' => false,
-            'supports' => ['title', 'editor', 'thumbnail'],
+            'supports' => ['title', 'editor', 'thumbnail', 'custom-fields'],
             'show_in_rest' => true,
             'capability_type' => ['mkv_product', 'mkv_products'],
             'map_meta_cap' => true,
@@ -38,6 +37,27 @@ class MKV_Product_Admin {
     public static function register() {
         add_action('init', [self::class, 'register_types']);
         add_action('admin_menu', [self::class, 'menu']);
+        add_filter('parent_file', [self::class, 'parent_menu']);
+        add_filter('submenu_file', [self::class, 'submenu']);
+        add_filter('rest_pre_dispatch', [self::class, 'rest_permissions'], 10, 3);
+    }
+
+    public static function rest_permissions($result, $server, $request) {
+        if (preg_match('~^/wp/v2/mkv_product(?:/|$)~', $request->get_route()) && !current_user_can('edit_mkv_products')) return new WP_Error('mkv_forbidden', 'Không có quyền truy cập sản phẩm.', ['status' => rest_authorization_required_code()]);
+        if (preg_match('~^/wp/v2/mkv_category(?:/|$)~', $request->get_route()) && !current_user_can('manage_mkv_categories')) return new WP_Error('mkv_forbidden', 'Không có quyền truy cập danh mục.', ['status' => rest_authorization_required_code()]);
+        return $result;
+    }
+
+    public static function parent_menu($parent) {
+        $screen = get_current_screen();
+        return $screen && ($screen->post_type === 'mkv_product' || $screen->taxonomy === 'mkv_category') ? 'mkv-dashboard' : $parent;
+    }
+
+    public static function submenu($submenu) {
+        $screen = get_current_screen();
+        if ($screen && $screen->taxonomy === 'mkv_category') return 'edit-tags.php?taxonomy=mkv_category&post_type=mkv_product';
+        if ($screen && $screen->post_type === 'mkv_product') return 'edit.php?post_type=mkv_product';
+        return $submenu;
     }
 
     public static function menu() {

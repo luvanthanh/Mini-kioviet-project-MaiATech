@@ -29,42 +29,10 @@ function mkv_product_duplicate($field, $value, $exclude) {
     return (bool)$wpdb->get_var($wpdb->prepare("SELECT p.ID FROM {$wpdb->posts} p INNER JOIN {$wpdb->postmeta} m ON m.post_id=p.ID WHERE p.post_type='mkv_product' AND p.post_status NOT IN ('trash','auto-draft') AND p.ID != %d AND m.meta_key=%s AND m.meta_value=%s LIMIT 1", $exclude, '_mkv_'.$field, $value));
 }
 // Kiểm tra trước khi WP ghi bài: trả về lỗi rõ ràng và tránh lưu dữ liệu sai.
-add_filter('wp_insert_post_data', function($data, $postarr, $unsanitized, $update) {
-    if (($data['post_type'] ?? '') !== 'mkv_product' || !isset($_POST['mkv_product_nonce'])) return $data;
-    if (!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mkv_product_nonce'])), 'mkv_save_product')) return $data;
-    if (!current_user_can('edit_mkv_products')) return $data;
-    if (in_array($data['post_status'] ?? '', ['auto-draft','trash'], true)) return $data;
-    $id = (int)($postarr['ID'] ?? 0);
-    $name = trim(wp_strip_all_tags($data['post_title'] ?? ''));
-    $sku = sanitize_text_field(wp_unslash($_POST['mkv_sku'] ?? ''));
-    $barcode = sanitize_text_field(wp_unslash($_POST['mkv_barcode'] ?? ''));
-    $cost = wp_unslash($_POST['mkv_cost_price'] ?? '');
-    $price = wp_unslash($_POST['mkv_sale_price'] ?? '');
-    $min = wp_unslash($_POST['mkv_min_stock'] ?? '0');
-    $errors=[];
-    if ($name === '') $errors[]='Tên sản phẩm bắt buộc.';
-    if ($sku === '') $errors[]='SKU bắt buộc.';
-    if ($barcode === '') $barcode = mkv_generate_barcode($id);
-    $_POST['mkv_barcode'] = $barcode;
-    if (mkv_product_duplicate('sku',$sku,$id)) $errors[]='SKU đã tồn tại.';
-    if (mkv_product_duplicate('barcode',$barcode,$id)) $errors[]='Barcode đã tồn tại.';
-    if (!is_numeric($cost) || (float)$cost <= 0) $errors[]='Giá nhập phải lớn hơn 0.';
-    if (!is_numeric($price) || (float)$price <= 0) $errors[]='Giá bán phải lớn hơn 0.';
-    if (filter_var($min, FILTER_VALIDATE_INT) === false || (int)$min < 0) $errors[]='Ngưỡng tồn kho phải là số nguyên không âm.';
-    if ($errors) wp_die(esc_html(implode(' ', $errors)).' Quay lại trình duyệt để sửa thông tin.', 'Dữ liệu sản phẩm không hợp lệ', ['back_link'=>true,'response'=>400]);
-    return $data;
-}, 10, 4);
-add_action('save_post_mkv_product', function($id) {
-    if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) return;
-    if (!isset($_POST['mkv_product_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mkv_product_nonce'])), 'mkv_save_product')) return;
-    if (!current_user_can('edit_post', $id)) return;
-    foreach (['sku','barcode','cost_price','sale_price','min_stock'] as $key) {
-        if (!isset($_POST['mkv_'.$key])) continue;
-        $raw = wp_unslash($_POST['mkv_'.$key]);
-        $value = in_array($key, ['cost_price','sale_price'], true) ? (string)(float)$raw : ($key==='min_stock' ? (string)(int)$raw : sanitize_text_field($raw));
-        update_post_meta($id, '_mkv_'.$key, $value);
-    }
-});
+add_filter('wp_insert_post_data', ['MKV_Product_Service', 'validate'], 10, 4);
+add_action('save_post_mkv_product', ['MKV_Product_Service', 'save']);
+add_filter('rest_pre_insert_mkv_product', ['MKV_Product_Service', 'rest_validate'], 10, 2);
+add_action('init', ['MKV_Product_Service', 'register_meta']);
 add_filter('manage_mkv_product_posts_columns', function($cols) {
     return ['cb'=>$cols['cb'], 'mkv_image'=>'Ảnh','title'=>'Tên sản phẩm','mkv_sku'=>'SKU','mkv_barcode'=>'Barcode','taxonomy-mkv_category'=>'Danh mục','mkv_cost_price'=>'Giá nhập','mkv_sale_price'=>'Giá bán','mkv_stock'=>'Tồn kho','date'=>'Ngày'];
 });
@@ -73,7 +41,7 @@ add_action('manage_mkv_product_posts_custom_column', function($col,$id) {
     elseif ($col==='mkv_stock') echo esc_html(mkv_product_stock($id));
     elseif (in_array($col,['mkv_sku','mkv_barcode','mkv_cost_price','mkv_sale_price'],true)) {
         $value=get_post_meta($id,'_'.$col,true);
-        echo esc_html(in_array($col,['mkv_cost_price','mkv_sale_price'],true) && $value!=='' ? number_format((float)$value,0,',','.').' đ' : ($value ?: '—'));
+        echo esc_html(in_array($col,['mkv_cost_price','mkv_sale_price'],true) && $value!=='' ? mkv_money($value) : ($value ?: '—'));
     }
 },10,2);
 add_filter('manage_edit-mkv_product_sortable_columns', function($cols) {
@@ -83,7 +51,7 @@ add_action('pre_get_posts', function($q) {
     if (!is_admin() || !$q->is_main_query() || $q->get('post_type')!=='mkv_product') return;
     $sort=$q->get('orderby');
     if (in_array($sort,['mkv_sku','mkv_sale_price','mkv_cost_price'],true)) {
-        $q->set('meta_key','_mkv_'.$sort);
+        $q->set('meta_key','_'.$sort);
         $q->set('orderby',$sort==='mkv_sku'?'meta_value':'meta_value_num');
     }
     if (!empty($_GET['mkv_category_filter'])) {

@@ -1,15 +1,65 @@
-MINI KIOTVIET - BAN SUA LOI KHOI DONG
+MINI KIOTVIET - HƯỚNG DẪN TEST 3
 
-1. Sao luu folder plugin cu va export database qua phpMyAdmin truoc khi thay the.
-2. Giai nen ZIP; chep folder mini-kiotviet vao wp-content/plugins/ (ghi de file cu).
-3. Bat Apache va MySQL trong XAMPP.
-4. Vao wp-admin > Plugins. Neu plugin da active, thu tai lai wp-admin.
-5. Neu menu khong hien, deactivate va activate lai Mini KiotViet (KHONG xoa database).
-6. Thu Dashboard, San pham, Danh muc, Khach hang, Quan ly kho, Don hang, Bao cao.
-7. Neu van loi, bat WP_DEBUG_LOG va gui wp-content/debug.log.
+CHẠY DỰ ÁN
+1. Bật Apache/MySQL trong XAMPP; PHP 8.0 trở lên.
+2. Đặt mini-kiotviet trong wp-content/plugins và kích hoạt plugin.
+3. Với bản đang chạy, chỉ cần Ctrl+F5; không cần đổi schema database.
+4. Tài khoản có quyền Mini KiotViet sẽ vào Dashboard riêng khi đăng nhập.
+5. Biểu đồ cần Internet để tải Chart.js từ jsDelivr.
 
-GHI CHU:
-- Khac phuc class MKV_Product_Admin bi thieu, ket noi lai products.php/operations.php.
-- Khoi phuc dashboard template va duong dan assets.
-- Chua refactor het 9 module: operations.php va products.php van la code cu.
-- Chi kiem tra PHP syntax tren moi truong tao ZIP; chua kiem thu WordPress/XAMPP thuc te.
+DEMO THEO 9 GIAI ĐOẠN
+1. Dashboard: 5 chỉ số, biểu đồ 7 ngày, top sản phẩm/khách hàng,
+   hoạt động đơn hàng gần đây và sản phẩm sắp hết hàng. REST API
+   /wp-json/mkv/v1/dashboard yêu cầu đăng nhập và kiểm tra quyền.
+2. Sản phẩm: tên, SKU, barcode tự sinh, danh mục, ảnh, mô tả,
+   giá nhập/bán, ngưỡng tồn. Thử tên trống, SKU/barcode trùng và giá <= 0.
+   Tìm theo tên/SKU/barcode, lọc danh mục, sort giá/SKU, phân trang,
+   xóa hàng loạt và xuất CSV UTF-8. Validation có cho form, Quick Edit và REST.
+3. Kho: tạo A/B, nhập 10 vào A; xuất 2; chuyển 3 sang B.
+   Kết quả A còn 5, B có 3. Thử xuất quá tồn hoặc chuyển cùng kho:
+   báo lỗi và tồn không đổi. Kho đích chỉ bật khi chọn Chuyển kho.
+4. Khách: CRUD, tìm tên/email/điện thoại, lọc đã mua/chưa mua.
+   Bấm Sửa để xem lịch sử đơn. Không xóa khách đã có đơn để giữ lịch sử.
+   Điểm quản lý thủ công vì đề không quy định công thức tích điểm.
+5. Đơn: chọn khách, kho kiểm tra, thêm nhiều sản phẩm và số lượng.
+   Draft -> Pending -> chọn kho xuất và Paid -> Shipping -> Completed.
+   Draft/Pending chưa trừ kho; Paid mới trừ kho và ghi ngày thanh toán.
+   Hủy Paid/Shipping sẽ hoàn đúng kho xuất. Completed/Cancelled kết thúc.
+   Tổng tiền gồm giá lúc tạo và VAT lúc tạo; không tính lại đơn cũ.
+   Thanh toán là xác nhận trong admin, chưa tích hợp cổng thanh toán.
+6. Báo cáo: chọn ngày trong kỳ và ngày/tuần/tháng/năm, kể cả kỳ quá khứ.
+   Doanh thu từ Paid/Shipping/Completed theo ngày thanh toán; loại đơn hủy.
+   Có biểu đồ, số đơn đã thanh toán, khách mới theo ngày tạo,
+   sản phẩm bán chạy trong kỳ.
+7. Người dùng: dùng Users của WordPress để gán role:
+   Admin: toàn bộ; Manager: toàn bộ module Mini KiotViet;
+   Sales: khách hàng/đơn hàng; Warehouse: quản lý kho.
+   Sales/Warehouse không xem được doanh thu. Warehouse không xem đơn/khách.
+   Quyền được kiểm tra tại menu, trang xử lý và REST API.
+8. Setting: logo từ Media, tên, VAT 0-100%, tiền tệ, địa chỉ, email.
+   Tên/logo hiển thị ở Dashboard; VAT áp dụng cho đơn mới.
+   Tiền tệ dùng khi hiển thị, không quy đổi tỷ giá.
+9. Notification: danh sách đơn mới 24 giờ theo múi giờ WordPress,
+   hết hàng và dưới ngưỡng tồn; chưa gửi email/push.
+   Warehouse không thấy thông báo đơn hàng.
+
+KIỂM THỬ
+Tại wp-content/plugins, chạy:
+  C:\xampp\php\php.exe mini-kiotviet/tests/integration.php
+
+48 kiểm tra: REST validation, sort/search, chuyển kho và rollback,
+đơn nhiều sản phẩm, VAT, thanh toán/hủy đồng thời, doanh thu, biểu đồ,
+Media, menu và phân quyền. Dữ liệu MKV-TEST ngẫu nhiên được dọn trong finally.
+Yêu cầu WordPress local đang chạy, bảng InnoDB, ít nhất một Administrator.
+
+Kiểm tra HTTP sau đăng nhập (không lưu mật khẩu trong source):
+  powershell -NoProfile -ExecutionPolicy Bypass -File mini-kiotviet/tests/http-smoke.ps1 -Username TEN_DANG_NHAP -Password MAT_KHAU
+Script kiểm tra 9 trang, menu Danh mục, Chart/Media, CSV, CSRF,
+redirect sau POST và thông báo lỗi. Không tạo đơn từ sản phẩm có sẵn.
+
+TRƯỚC KHI NỘP
+- Kiểm tra trình duyệt ở chiều rộng 375px, 768px và desktop.
+- Tạo dữ liệu demo có đơn Paid để Dashboard/top sản phẩm có dữ liệu.
+- Đăng nhập từng role và thử URL module không được cấp.
+- Kiểm tra thao tác upload/chọn logo và ảnh sản phẩm bằng trình duyệt.
+- Mini KiotViet không phụ thuộc WooCommerce.

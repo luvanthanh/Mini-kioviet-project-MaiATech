@@ -50,7 +50,7 @@ class MKV_Dashboard_Api {
         $top_products = $wpdb->get_results("SELECT p.post_title AS name, SUM(i.quantity) AS qty FROM $items i INNER JOIN $orders o ON o.id=i.order_id INNER JOIN {$wpdb->posts} p ON p.ID=i.product_id WHERE o.status IN ('paid','shipping','completed') GROUP BY i.product_id,p.post_title ORDER BY qty DESC LIMIT 5", ARRAY_A);
         $top_customers = $wpdb->get_results("SELECT c.name AS name, SUM(o.total) AS spent FROM $orders o INNER JOIN $customers c ON c.id=o.customer_id WHERE o.status IN ('paid','shipping','completed') GROUP BY c.id,c.name ORDER BY spent DESC LIMIT 5", ARRAY_A);
         $recent = $wpdb->get_results("SELECT id,status,total,created_at FROM $orders ORDER BY created_at DESC LIMIT 5", ARRAY_A);
-        return rest_ensure_response([
+        $data = [
             'today_revenue' => $today_revenue,
             'today_orders' => $today_orders,
             'total_products' => (int) ($count->publish ?? 0),
@@ -61,6 +61,12 @@ class MKV_Dashboard_Api {
             'top_customers' => $top_customers,
             'recent' => $recent,
             'low_stock' => MKV_Product_Repository::low_stock(5),
-        ]);
+        ];
+        if (!MKV_Permissions::can('reports')) {
+            foreach (['today_revenue', 'total_revenue', 'chart', 'top_products', 'top_customers'] as $key) unset($data[$key]);
+        }
+        if (!MKV_Permissions::can('customers')) unset($data['total_customers'], $data['top_customers']);
+        if (!MKV_Permissions::can('orders')) unset($data['today_orders'], $data['recent']);
+        return rest_ensure_response($data);
     }
 }

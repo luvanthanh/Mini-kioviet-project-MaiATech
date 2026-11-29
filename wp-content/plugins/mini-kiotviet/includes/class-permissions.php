@@ -1,4 +1,4 @@
-    <?php
+<?php
     if (!defined('ABSPATH')) exit;
 
     class MKV_Permissions {

@@ -5,19 +5,32 @@ if (!defined('ABSPATH')) exit;
 class MKV_Plugin {
     public static function enqueue_assets() {
         $page = sanitize_key($_GET['page'] ?? '');
-
-        if ($page !== 'mkv-customers') {
-            return;
+        if (strpos($page, 'mkv-') === 0) {
+            wp_enqueue_style('mkv-admin', MKV_URL . 'assets/admin.css', [], filemtime(MKV_PATH . 'assets/admin.css'));
+            wp_enqueue_script('mkv-admin', MKV_URL . 'assets/admin.js', [], filemtime(MKV_PATH . 'assets/admin.js'), true);
+        }
+        if ($page === 'mkv-settings' && MKV_Permissions::can('settings')) wp_enqueue_media();
+        if ($page === 'mkv-reports' && MKV_Permissions::can('reports')) {
+            wp_enqueue_script('mkv-chart', 'https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js', [], '4.4.8', true);
+            wp_enqueue_script('mkv-reports', MKV_URL . 'assets/reports.js', ['mkv-chart'], filemtime(MKV_PATH . 'assets/reports.js'), true);
         }
 
-        $css_path = MKV_PATH . 'assets/Customer.css';
+        $styles = [
+            'mkv-customers' => 'assets/Customer.css',
+            'mkv-inventory' => 'assets/Inventory.css',
+        ];
 
-        if (is_readable($css_path)) {
+        if (!isset($styles[$page])) return;
+
+        $file = $styles[$page];
+        $path = MKV_PATH . $file;
+
+        if (is_readable($path)) {
             wp_enqueue_style(
-                'mkv-customers-css',
-                MKV_URL . 'assets/Customer.css',
+                $page . '-css',
+                MKV_URL . $file,
                 [],
-                filemtime($css_path)
+                filemtime($path)
             );
         }
     }
@@ -29,6 +42,8 @@ class MKV_Plugin {
         // Products
         require_once MKV_PATH . 'modules/products/class-product-repository.php';
         require_once MKV_PATH . 'modules/products/class-product-admin.php';
+        require_once MKV_PATH . 'modules/products/class-product-service.php';
+        require_once MKV_PATH . 'includes/class-order-service.php';
 
         // Chức năng cũ vẫn được giữ nguyên
         require_once MKV_PATH . 'includes/products.php';
