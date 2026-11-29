@@ -37,9 +37,20 @@ class MKV_Product_Admin {
     public static function register() {
         add_action('init', [self::class, 'register_types']);
         add_action('admin_menu', [self::class, 'menu']);
+        add_action('enqueue_block_editor_assets', [self::class, 'editor_assets']);
         add_filter('parent_file', [self::class, 'parent_menu']);
         add_filter('submenu_file', [self::class, 'submenu']);
         add_filter('rest_pre_dispatch', [self::class, 'rest_permissions'], 10, 3);
+    }
+
+    public static function editor_assets() {
+        $screen = get_current_screen();
+        if (!$screen || $screen->post_type !== 'mkv_product') return;
+        wp_enqueue_script('mkv-product-editor', MKV_URL . 'assets/product-editor.js', ['wp-plugins', 'wp-editor', 'wp-element', 'wp-components', 'wp-data'], filemtime(MKV_PATH . 'assets/product-editor.js'), true);
+        global $post;
+        wp_localize_script('mkv-product-editor', 'mkvProductEditor', [
+            'stock' => $post instanceof WP_Post ? MKV_Product_Repository::stock($post->ID) : 0,
+        ]);
     }
 
     public static function rest_permissions($result, $server, $request) {

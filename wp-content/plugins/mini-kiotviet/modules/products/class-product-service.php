@@ -22,6 +22,7 @@ class MKV_Product_Service {
         foreach (['sku', 'barcode', 'cost_price', 'sale_price', 'min_stock'] as $field) {
             register_post_meta('mkv_product', '_mkv_' . $field, [
                 'single' => true, 'type' => 'string', 'show_in_rest' => true,
+                'default' => $field === 'min_stock' ? '0' : '',
                 'sanitize_callback' => 'sanitize_text_field',
                 'auth_callback' => function ($allowed, $key, $id) { return current_user_can('edit_post', $id); },
             ]);
@@ -34,6 +35,7 @@ class MKV_Product_Service {
         $values = [];
         foreach (['sku', 'barcode', 'cost_price', 'sale_price', 'min_stock'] as $field) {
             $values[$field] = $meta['_mkv_' . $field] ?? ($id ? get_post_meta($id, '_mkv_' . $field, true) : ($field === 'min_stock' ? '0' : ''));
+            if ($field === 'min_stock' && $values[$field] === '' && !array_key_exists('_mkv_min_stock', $meta)) $values[$field] = '0';
         }
         if ($values['barcode'] === '') {
             $values['barcode'] = MKV_Product_Repository::generate_barcode($id);

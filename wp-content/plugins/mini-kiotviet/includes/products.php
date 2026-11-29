@@ -2,7 +2,8 @@
 if (!defined('ABSPATH')) exit;
 
 add_action('add_meta_boxes_mkv_product', function () {
-    add_meta_box('mkv_product_details', 'Thông tin sản phẩm – Test 3', 'mkv_product_fields', 'mkv_product', 'normal', 'high');
+    // Gutenberg uses the native editor panel so metadata is sent in its REST save.
+    add_meta_box('mkv_product_details', 'Thông tin sản phẩm – Test 3', 'mkv_product_fields', 'mkv_product', 'normal', 'high', ['__back_compat_meta_box' => true]);
 });
 function mkv_product_fields($post) {
     wp_nonce_field('mkv_save_product', 'mkv_product_nonce');
@@ -10,6 +11,7 @@ function mkv_product_fields($post) {
     echo '<p><strong>Tên sản phẩm</strong> nhập ở ô tiêu đề; <strong>Mô tả</strong> nhập trong trình soạn thảo. Danh mục và Ảnh đại diện nằm ở thanh bên.</p>';
     foreach ($fields as $key=>$label) {
         $val = get_post_meta($post->ID, '_mkv_'.$key, true);
+        if ($key === 'min_stock' && $val === '') $val = '0';
         $type = in_array($key, ['cost_price','sale_price','min_stock'], true) ? 'number' : 'text';
         $attrs = $type === 'number' ? 'min="0" step="'.($key === 'min_stock'?'1':'0.01').'"' : 'maxlength="190"';
         printf('<p><label for="mkv_%1$s"><strong>%2$s</strong></label><br><input style="width:100%%;max-width:450px" id="mkv_%1$s" name="mkv_%1$s" type="%3$s" value="%4$s" %5$s>', esc_attr($key), esc_html($label), esc_attr($type), esc_attr($val), $attrs);
