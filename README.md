@@ -1,4 +1,12 @@
 # Văn Thành Mini KiotViet
+## 🌐 Live Demo
+
+Dự án đã được triển khai trên InfinityFree.
+
+- [Giao diện khách hàng](https://mini-kiotviet-luvanthanh.infy.click/)
+- [Trang quản trị Mini KiotViet](https://mini-kiotviet-luvanthanh.infy.click/wp-admin/admin.php?page=mkv-dashboard)
+
+Trang quản trị yêu cầu đăng nhập và phân quyền phù hợp.
 
 Dự án Test 3 quản lý bán hàng trên WordPress, gồm plugin quản trị `mini-kiotviet` và theme khách hàng `vanthanh-minikiotviet`.
 
